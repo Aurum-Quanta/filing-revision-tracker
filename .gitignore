@@ -1,0 +1,24 @@
+# OS
+.DS_Store
+
+# Working notes, kept local (same convention as the SEC pipeline repo)
+CLAUDE.md
+
+# Secrets
+.env
+.env.*
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Node / Next.js
+node_modules/
+web/.next/
+web/out/
+.wrangler/
+
+# Generated data (rebuilt from the pipeline database, never committed)
+data/

@@ -1,0 +1,21 @@
+[project]
+name = "filing-revision-tracker"
+version = "0.1.0"
+requires-python = "==3.12.*"
+dependencies = [
+    "psycopg[binary]>=3.3",
+]
+
+[dependency-groups]
+dev = ["pytest", "ruff"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["engine/tests", "sources"]
+
+[tool.ruff]
+line-length = 88
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
