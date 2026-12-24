@@ -22,3 +22,7 @@ web/out/
 
 # Generated data (rebuilt from the pipeline database, never committed)
 data/
+
+# Next.js generated
+web/next-env.d.ts
+web/tsconfig.tsbuildinfo
