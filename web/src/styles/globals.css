@@ -121,10 +121,15 @@
     @apply text-left font-normal min-w-[10rem] md:min-w-[18rem] sticky left-0 z-10 bg-paper;
   }
   .revisions .num { @apply text-right tabular-nums whitespace-nowrap; }
-  .revisions .when { @apply whitespace-nowrap; }
-  .revisions .detail { @apply block text-xs text-ink-soft break-all; }
+  /* Period and filing cells wrap before the date, which never splits, so all
+     seven columns fit on a 1280px screen. */
+  .revisions .when { @apply min-w-[7rem]; }
+  /* Long tag names break anywhere; sentences break between words. */
+  .revisions .detail { @apply block text-xs text-ink-soft; overflow-wrap: anywhere; }
   .revisions .unit { @apply text-ink-soft; }
   .revisions a { @apply text-accent hover:text-accent-bright; }
+  /* A filing in the list of reported values never splits (not even at "10-K"). */
+  .revisions li a { @apply whitespace-nowrap; }
   .revisions .quirk {
     @apply mt-2 inline-block border border-accent text-accent px-2 py-0.5 text-2xs uppercase;
   }

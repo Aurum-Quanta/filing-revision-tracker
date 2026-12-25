@@ -10,3 +10,5 @@ export function trackerHref(path: string): string {
 export function companyHref(cik: number): string {
   return trackerHref(`/company/${cik}/`);
 }
+
+export const METHOD_HREF = trackerHref("/method/");

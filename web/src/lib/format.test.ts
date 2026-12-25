@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDate, formatPercent, formatValue } from "./format";
+import { formatDate, formatPercent, formatValue, keepOnOneLine } from "./format";
 
 const MINUS = "\u2212";
 
@@ -38,5 +38,11 @@ describe("formatDate", () => {
       formatDate(`2024-${String(i + 1).padStart(2, "0")}-01`).split(" ")[1],
     );
     expect(months.join(" ")).toBe("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec");
+  });
+});
+
+describe("keepOnOneLine", () => {
+  it("joins words with no-break spaces", () => {
+    expect(keepOnOneLine("3 Feb 2023")).toBe("3\u00a0Feb\u00a02023");
   });
 });

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { RevisionTable } from "@/components/RevisionTable";
 import { COMPANY_COPY, SITE_COPY } from "@/lib/copy";
 import { companyCiks, readCompany } from "@/lib/data";
-import { trackerHref } from "@/lib/paths";
+import { METHOD_HREF, trackerHref } from "@/lib/paths";
 import { companyFilingsUrl } from "@/lib/sec";
 
 // Only companies with an exported file have a page; anything else is a 404.
@@ -43,14 +43,15 @@ export default async function CompanyPage(props: PageProps<"/company/[cik]">) {
         {COMPANY_COPY.summary(company.revisions, withQuirk)}
       </p>
       <p className="mt-3 max-w-3xl text-ink-soft leading-relaxed">{COMPANY_COPY.changeNote}</p>
-      <a
-        href={companyFilingsUrl(company.cik)}
-        rel="noreferrer"
-        className="mt-4 inline-block text-sm text-accent hover:text-accent-bright"
-      >
-        {COMPANY_COPY.secFilingsLink}
-        <span className="sr-only"> {SITE_COPY.opensOnSec}</span>
-      </a>
+      <p className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm">
+        <a href={companyFilingsUrl(company.cik)} rel="noreferrer" className="text-accent hover:text-accent-bright">
+          {COMPANY_COPY.secFilingsLink}
+          <span className="sr-only"> {SITE_COPY.opensOnSec}</span>
+        </a>
+        <a href={METHOD_HREF} className="text-accent hover:text-accent-bright">
+          {SITE_COPY.methodLink}
+        </a>
+      </p>
       <RevisionTable cik={company.cik} revisions={company.revisionList} />
     </>
   );

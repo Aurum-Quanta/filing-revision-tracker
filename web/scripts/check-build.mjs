@@ -1,13 +1,15 @@
 // Checks a finished build in out/ against the export it was built from and
 // against the host's limits: one page per company with revisions and no
 // others, every page matching its export file row for row (built-pages.mjs),
-// well-formed links to the SEC, the search index served unchanged, and file
-// count and sizes within Cloudflare's free plan. Reads files only.
+// well-formed links to the SEC, the search index served unchanged, figures in
+// the copy matching the export (copy-facts.mjs), and file count and sizes
+// within Cloudflare's free plan. Reads files only.
 //
 // Usage: npm run check:build (after npm run build)
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { pageProblems } from "./built-pages.mjs";
+import { copyFactProblems } from "./copy-facts.mjs";
 
 const WEB_DIR = path.join(import.meta.dirname, "..");
 const OUT_DIR = path.join(WEB_DIR, "out");
@@ -46,15 +48,18 @@ function companyPageProblems() {
     problems.push(`${built.length} company pages for ${exported.length} export files, or different companies`);
   }
   let revisions = 0;
+  let withQuirk = 0;
   for (const cik of exported) {
     const company = JSON.parse(readFileSync(path.join(companyDir, `${cik}${JSON_EXTENSION}`), "utf8"));
+    withQuirk += company.revisionList.filter((revision) => revision.quirks.length).length;
     const page = path.join(OUT_DIR, "company", cik, "index.html");
     if (!existsSync(page)) continue;
     revisions += company.revisionList.length;
     problems.push(...pageProblems(company, readFileSync(page, "utf8")).map((problem) => `company ${cik}: ${problem}`));
   }
   console.log(`company pages: ${exported.length.toLocaleString("en")}; rows checked: ${revisions.toLocaleString("en")}`);
-  return problems;
+  const manifest = JSON.parse(readFileSync(path.join(DATA_DIR, "manifest.json"), "utf8"));
+  return [...problems, ...copyFactProblems(manifest, withQuirk)];
 }
 
 function sitePageProblems() {
@@ -64,7 +69,7 @@ function sitePageProblems() {
   if (!existsSync(served) || !readFileSync(served).equals(readFileSync(exported))) {
     problems.push("search-index.json differs from the export");
   }
-  for (const page of ["index.html", "404.html"]) {
+  for (const page of ["index.html", "404.html", "method/index.html"]) {
     if (!existsSync(path.join(OUT_DIR, page))) problems.push(`${page} missing`);
   }
   return problems;

@@ -2,6 +2,7 @@
 // change here alone if the founder decides otherwise.
 
 const MINUS_SIGN = "\u2212";
+const NO_BREAK_SPACE = "\u00a0";
 const PERCENT_DECIMALS = 1;
 const PERCENT_PER_UNIT = 100;
 const THOUSANDS = /\B(?=(\d{3})+(?!\d))/g;
@@ -14,6 +15,11 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 export function formatDate(isoDate: string): string {
   const [year, month, day] = isoDate.split("-").map(Number);
   return `${day} ${MONTHS[month - 1]} ${year}`;
+}
+
+/** The same text joined by no-break spaces, so a line never splits it ("3 Feb 2023"). */
+export function keepOnOneLine(text: string): string {
+  return text.replaceAll(" ", NO_BREAK_SPACE);
 }
 
 /** An exact decimal string in full, grouped by thousands, with a true minus sign. */

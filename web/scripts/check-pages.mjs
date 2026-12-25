@@ -32,6 +32,7 @@ const [screenshotDir, ...ciks] = process.argv.slice(2);
 const PAGES = [
   { name: "search", path: "/tracker/", search: SEARCH_QUERY, loadedOnSearch: SEARCH_INDEX_PATH },
   ...ciks.map((cik) => ({ name: `company-${cik}`, path: `/tracker/company/${cik}/` })),
+  { name: "method", path: "/tracker/method/" },
   { name: "not-found", path: "/tracker/company/0/", status: NOT_FOUND_STATUS },
 ];
 
