@@ -6,7 +6,7 @@ Usage:
 
 import argparse
 import json
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 
 import psycopg
@@ -28,7 +28,6 @@ BYTES_PER_KIB = 1024
 BYTES_PER_MIB = 1024 * BYTES_PER_KIB
 # Cloudflare Workers static assets, free plan: 25 MiB per file.
 MAX_FILE_BYTES = 25 * BYTES_PER_MIB
-SPOT_CHECK_SAMPLE = 50
 
 
 def figure_identity(cik: int, record: dict) -> tuple:
@@ -84,54 +83,83 @@ def summarise(output: Path) -> dict:
     }
 
 
-def spot_check(output: Path, connection: psycopg.Connection) -> list[str]:
-    """Compare evenly spaced revisions with int_restatements; return differences."""
-    samples = [
-        (company["cik"], record)
-        for _, company in read_company_files(output)
-        for record in company["revisionList"]
-    ]
-    step = max(1, len(samples) // SPOT_CHECK_SAMPLE)
+PIPELINE_ROWS_SQL = """
+    select cik, coregistrant, segments, tag, period_end_date, qtrs, unit_of_measure,
+           first_reported_value, first_filed_date, first_adsh,
+           latest_reported_value, latest_filed_date, latest_adsh,
+           absolute_revision
+    from public_marts.int_restatements
+"""
+PIPELINE_ROWS_PER_FETCH = 50_000
+
+
+def exported_fields(record: dict) -> tuple:
+    """What the site shows of a revision that int_restatements also holds."""
+    published = tuple(
+        record[side][field]
+        for side in ("first", "latest")
+        for field in ("value", "filed", "accession")
+    )
+    return (*published, record["change"])
+
+
+def pipeline_entry(row: tuple) -> tuple[tuple, tuple]:
+    """A row of PIPELINE_ROWS_SQL as (figure identity, exported_fields form)."""
+    cik, coregistrant, segments, tag, period_end, quarters, unit, *shown = row
+    first, first_filed, first_adsh, latest, latest_filed, latest_adsh, change = shown
+    identity = (
+        cik,
+        coregistrant,
+        segments,
+        tag,
+        period_end.isoformat(),
+        quarters,
+        unit,
+    )
+    fields = (
+        decimal_text(first),
+        first_filed.isoformat(),
+        first_adsh,
+        decimal_text(latest),
+        latest_filed.isoformat(),
+        latest_adsh,
+        decimal_text(change),
+    )
+    return identity, fields
+
+
+def differences_from_pipeline(
+    exported: dict[tuple, tuple], pipeline_rows: Iterable[tuple]
+) -> list[str]:
+    """Every revision missing on either side or differing in any shown field."""
+    remaining = dict(exported)
     differences = []
-    with connection.cursor() as cursor:
-        for cik, record in samples[::step][:SPOT_CHECK_SAMPLE]:
-            cursor.execute(_PIPELINE_ROW_SQL, figure_identity(cik, record))
-            row = cursor.fetchone()
-            expected = (
-                None
-                if row is None
-                else (
-                    decimal_text(row[0]),
-                    row[1].isoformat(),
-                    row[2],
-                    decimal_text(row[3]),
-                    row[4].isoformat(),
-                    row[5],
-                )
-            )
-            ours = tuple(
-                record[side][field]
-                for side in ("first", "latest")
-                for field in ("value", "filed", "accession")
-            )
-            if ours != expected:
-                differences.append(
-                    f"{figure_identity(cik, record)}: {ours} vs {expected}"
-                )
+    for row in pipeline_rows:
+        identity, fields = pipeline_entry(row)
+        ours = remaining.pop(identity, None)
+        if ours is None:
+            differences.append(f"{identity}: in the pipeline, not the export")
+        elif ours != fields:
+            differences.append(f"{identity}: export {ours}, pipeline {fields}")
+    differences += [f"{key}: in the export, not the pipeline" for key in remaining]
     return differences
 
 
-_PIPELINE_ROW_SQL = """
-    select first_reported_value, first_filed_date, first_adsh,
-           latest_reported_value, latest_filed_date, latest_adsh
-    from public_marts.int_restatements
-    where cik = %s and coregistrant = %s and segments = %s and tag = %s
-      and period_end_date = %s and qtrs = %s and unit_of_measure = %s
-"""
+def compare_with_pipeline(output: Path, connection: psycopg.Connection) -> list[str]:
+    """Compare every exported revision with int_restatements."""
+    exported = {
+        figure_identity(company["cik"], record): exported_fields(record)
+        for _, company in read_company_files(output)
+        for record in company["revisionList"]
+    }
+    with connection.cursor(name="pipeline_rows") as cursor:
+        cursor.itersize = PIPELINE_ROWS_PER_FETCH
+        cursor.execute(PIPELINE_ROWS_SQL)
+        return differences_from_pipeline(exported, cursor)
 
 
 def checks(
-    summary: dict, spot_differences: list[str]
+    summary: dict, pipeline_differences: list[str]
 ) -> list[tuple[str, object, object]]:
     manifest, largest = summary["manifest"], max(summary["sizes"].values())
     return [
@@ -145,7 +173,7 @@ def checks(
         ("manifest without provenance", int(not has_provenance(manifest)), 0),
         ("consistency problems", len(summary["problems"]), 0),
         ("files over 25 MiB", int(largest > MAX_FILE_BYTES), 0),
-        ("spot-check differences", len(spot_differences), 0),
+        ("differences from pipeline", len(pipeline_differences), 0),
     ]
 
 
@@ -155,13 +183,13 @@ def main() -> None:
     output = parser.parse_args().out
     summary = summarise(output)
     with connect() as connection:
-        spot_differences = spot_check(output, connection)
+        pipeline_differences = compare_with_pipeline(output, connection)
 
-    results = checks(summary, spot_differences)
+    results = checks(summary, pipeline_differences)
     for name, actual, expected in results:
         flag = "" if actual == expected else "  <-- differs"
         print(f"{name:<28}{actual:>10,}{expected:>10,}{flag}")
-    for problem in (summary["problems"] + spot_differences)[:10]:
+    for problem in (summary["problems"] + pipeline_differences)[:10]:
         print(f"  {problem}")
     sizes = summary["sizes"]
     largest_name = max(sizes, key=sizes.get)

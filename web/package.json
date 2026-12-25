@@ -7,7 +7,9 @@
     "build": "next build && node scripts/prune-navigation-payloads.mjs && node scripts/add-content-security-policy.mjs",
     "lint": "eslint .",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "check:build": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-build.mjs",
+    "check:links": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-sec-links.mjs"
   },
   "dependencies": {
     "@fontsource/jetbrains-mono": "^5.3.1",

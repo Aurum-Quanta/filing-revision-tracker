@@ -15,7 +15,12 @@ from sources.sec.export import (
 )
 from sources.sec.labels import FigureLabels
 from sources.sec.revisions import ROUNDING_THRESHOLD, to_sec_revision
-from sources.sec.verify_export import summarise
+from sources.sec.verify_export import (
+    differences_from_pipeline,
+    exported_fields,
+    figure_identity,
+    summarise,
+)
 
 LABELS = FigureLabels(
     standard={("Assets", "us-gaap"): "Assets"},
@@ -111,3 +116,50 @@ def test_written_export_reads_back_consistently(tmp_path):
     ) == (2, 2, 3)
     assert summary["with_quirk"] == 1
     assert summary["problems"] == []
+
+
+def pipeline_row(revision, **changes):
+    """The revision as a PIPELINE_ROWS_SQL row, as int_restatements holds it."""
+    fields = {
+        "first_reported_value": revision.first_reported_value,
+        "latest_reported_value": revision.latest_reported_value,
+        **changes,
+    }
+    return (
+        revision.cik, revision.coregistrant, revision.segments, revision.tag,
+        revision.period_end_date, revision.qtrs, revision.unit_of_measure,
+        fields["first_reported_value"], revision.first_filed_date,
+        revision.first_adsh, fields["latest_reported_value"],
+        revision.latest_filed_date, revision.latest_adsh,
+        revision.absolute_revision,
+    )  # fmt: skip
+
+
+def exported_from(revision):
+    record = revision_record(revision, LABELS, FORM_TYPES)
+    return {figure_identity(revision.cik, record): exported_fields(record)}
+
+
+def test_matching_export_and_pipeline_have_no_differences():
+    [revision] = sec_revisions(1750, "3000.00", "2000")
+    assert (
+        differences_from_pipeline(exported_from(revision), [pipeline_row(revision)])
+        == []
+    )
+
+
+def test_a_differing_value_is_reported():
+    [revision] = sec_revisions(1750, "3000", "2000")
+    row = pipeline_row(revision, latest_reported_value=Decimal("2001"))
+    [difference] = differences_from_pipeline(exported_from(revision), [row])
+    assert "export" in difference and "2001" in difference
+
+
+def test_revisions_missing_on_either_side_are_reported():
+    [ours] = sec_revisions(1750, "3000", "2000")
+    [theirs] = sec_revisions(1751, "3000", "2000")
+    differences = differences_from_pipeline(exported_from(ours), [pipeline_row(theirs)])
+    assert sorted(difference.split(": ")[1] for difference in differences) == [
+        "in the export, not the pipeline",
+        "in the pipeline, not the export",
+    ]
