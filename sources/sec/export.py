@@ -1,10 +1,11 @@
 """Export the tracker's SEC data from the engine's output.
 
 Usage:
-    python -m sources.sec.export [--out data/sec]
+    python -m sources.sec.export [--out data/sec] [--pipeline <pipeline folder>]
 
 Writes one JSON file per company with revisions (companies/<cik>.json), a
-search index of every company (search-index.json) and totals (manifest.json).
+search index of every company (search-index.json) and totals with provenance
+(manifest.json).
 Values are exact decimal strings: JSON numbers would lose precision in a
 browser. The export is built in a fresh folder that replaces the old one only
 once complete.
@@ -24,6 +25,11 @@ import psycopg
 from sources.sec.companies import Company, load_companies
 from sources.sec.database import connect
 from sources.sec.labels import FigureLabels, load_labels
+from sources.sec.provenance import (
+    DEFAULT_PIPELINE_DIR,
+    export_time,
+    pipeline_provenance,
+)
 from sources.sec.quirks import classify
 from sources.sec.revisions import SecRevision, detect_sec_revisions, load_form_types
 
@@ -140,7 +146,8 @@ def filing_date_range(connection: psycopg.Connection) -> tuple[date, date]:
         return cursor.fetchone()
 
 
-def export(output: Path) -> None:
+def export(output: Path, pipeline_dir: Path) -> None:
+    provenance = {"exportedAt": export_time(), **pipeline_provenance(pipeline_dir)}
     staging = output.with_name(output.name + ".partial")
     shutil.rmtree(staging, ignore_errors=True)
     (staging / COMPANY_FOLDER).mkdir(parents=True)
@@ -171,6 +178,7 @@ def export(output: Path) -> None:
             "companiesWithRevisions": len(counts),
             "filedFrom": filed_from.isoformat(),
             "filedTo": filed_to.isoformat(),
+            **provenance,
         },
     )
     shutil.rmtree(output, ignore_errors=True)
@@ -180,7 +188,9 @@ def export(output: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", type=Path, default=DEFAULT_OUTPUT)
-    export(parser.parse_args().out)
+    parser.add_argument("--pipeline", type=Path, default=DEFAULT_PIPELINE_DIR)
+    arguments = parser.parse_args()
+    export(arguments.out, arguments.pipeline)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,10 @@
+# Response headers for every tracker URL, applied by Cloudflare Workers static
+# assets; this file goes at the root of the assets folder. Each page carries its
+# own Content-Security-Policy in a <meta> tag (scripts/content-security-policy.mjs);
+# the policy here adds frame-ancestors, which a <meta> policy cannot set.
+/tracker/*
+  Content-Security-Policy: frame-ancestors 'none'
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  Cross-Origin-Opener-Policy: same-origin

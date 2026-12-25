@@ -19,6 +19,7 @@ from sources.sec.export import (
     SEARCH_INDEX_FILE,
     decimal_text,
 )
+from sources.sec.provenance import has_provenance
 from sources.sec.quirk_counts import EXPECTED_REVISIONS, EXPECTED_WITH_ANY_QUIRK
 
 EXPECTED_COMPANIES = 8_693
@@ -141,6 +142,7 @@ def checks(
         ("revisions with a quirk", summary["with_quirk"], EXPECTED_WITH_ANY_QUIRK),
         ("manifest revisions", manifest["revisions"], EXPECTED_REVISIONS),
         ("manifest companies", manifest["companies"], EXPECTED_COMPANIES),
+        ("manifest without provenance", int(not has_provenance(manifest)), 0),
         ("consistency problems", len(summary["problems"]), 0),
         ("files over 25 MiB", int(largest > MAX_FILE_BYTES), 0),
         ("spot-check differences", len(spot_differences), 0),
@@ -163,6 +165,12 @@ def main() -> None:
         print(f"  {problem}")
     sizes = summary["sizes"]
     largest_name = max(sizes, key=sizes.get)
+    manifest = summary["manifest"]
+    print(
+        f"exported {manifest.get('exportedAt')} beside pipeline commit "
+        f"{manifest.get('pipelineCommit')} "
+        f"(uncommitted changes: {manifest.get('pipelineModified')})"
+    )
     print(f"revisions without a label: {summary['without_label']:,}")
     largest_mib = sizes[largest_name] / BYTES_PER_MIB
     print(f"largest company file: {largest_name}, {largest_mib:.2f} MiB")

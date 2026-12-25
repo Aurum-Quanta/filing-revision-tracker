@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useState } from "react";
+import { useCallback, useId, useMemo, useState } from "react";
 import { SearchResultItem } from "@/components/SearchResultItem";
 import { SEARCH_COPY } from "@/lib/copy";
 import { searchCompanies } from "@/lib/search";
@@ -8,12 +8,17 @@ import type { CompanySummary } from "@/lib/types";
 
 const SEARCH_INDEX_URL = `${process.env.TRACKER_BASE_PATH}/search-index.json`;
 
-type LoadState = "loading" | "ready" | "failed";
+type LoadState = "idle" | "loading" | "ready" | "failed";
 
-function useSearchIndex(): [CompanySummary[], LoadState] {
+// The index is fetched when a visitor first focuses the search box, not when the
+// page opens, so a visit that never searches does not download it. Focusing the
+// box again after a failed load tries again.
+function useSearchIndex(): [CompanySummary[], LoadState, () => void] {
   const [index, setIndex] = useState<CompanySummary[]>([]);
-  const [state, setState] = useState<LoadState>("loading");
-  useEffect(() => {
+  const [state, setState] = useState<LoadState>("idle");
+  const load = useCallback(() => {
+    if (state === "loading" || state === "ready") return;
+    setState("loading");
     fetch(SEARCH_INDEX_URL)
       .then((response) => (response.ok ? response.json() : Promise.reject(response.status)))
       .then((companies: CompanySummary[]) => {
@@ -21,12 +26,12 @@ function useSearchIndex(): [CompanySummary[], LoadState] {
         setState("ready");
       })
       .catch(() => setState("failed"));
-  }, []);
-  return [index, state];
+  }, [state]);
+  return [index, state, load];
 }
 
 export function SearchBox() {
-  const [index, state] = useSearchIndex();
+  const [index, state, loadIndex] = useSearchIndex();
   const [query, setQuery] = useState("");
   const inputId = useId();
   const hintId = useId();
@@ -50,6 +55,7 @@ export function SearchBox() {
         id={inputId}
         type="search"
         value={query}
+        onFocus={loadIndex}
         onChange={(event) => setQuery(event.target.value)}
         placeholder={SEARCH_COPY.inputPlaceholder}
         aria-describedby={hintId}
