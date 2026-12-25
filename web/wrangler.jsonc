@@ -1,0 +1,24 @@
+// The tracker's own Worker: static files only, no script. The route on
+// aurumquanta.com/tracker* takes precedence over the main site's Worker for
+// those paths. Assets are staged by `npm run stage` into dist/, with the
+// site under dist/tracker/ and the response headers in dist/_headers.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "filing-revision-tracker",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    // /tracker/company/320193 redirects to /tracker/company/320193/.
+    "html_handling": "auto-trailing-slash",
+    // Unknown paths get the nearest 404.html, dist/tracker/404.html, with status 404.
+    "not_found_handling": "404-page"
+  },
+  "routes": [{ "pattern": "aurumquanta.com/tracker*", "zone_name": "aurumquanta.com" }],
+  // Reachable only through the route: no workers.dev address, no version URLs.
+  "workers_dev": false,
+  "preview_urls": false,
+  // No request logging.
+  "observability": { "enabled": false },
+  // Wrangler sends Cloudflare no usage data about our own commands.
+  "send_metrics": false
+}

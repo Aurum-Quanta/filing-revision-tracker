@@ -6,6 +6,8 @@
 // screenshot of each page at each width.
 //
 // Usage: node scripts/check-pages.mjs <screenshot folder> [company cik...]
+// Checks out/ through a local server, or set TRACKER_CHECK_ORIGIN (such as
+// http://localhost:8787 for npm run worker:local) to check a running server.
 import AxeBuilder from "@axe-core/playwright";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
@@ -14,7 +16,7 @@ import { headersFor, loadHeaders } from "./response-headers.mjs";
 import { startServer } from "./serve-out.mjs";
 
 const PORT = 4322;
-const ORIGIN = `http://localhost:${PORT}`;
+const ORIGIN = process.env.TRACKER_CHECK_ORIGIN ?? `http://localhost:${PORT}`;
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 const VIEWPORTS = [
   { name: "mobile", width: 375, height: 812 },
@@ -91,7 +93,7 @@ async function checkPage(browser, page, viewport) {
 }
 
 mkdirSync(screenshotDir, { recursive: true });
-const server = await startServer(PORT);
+const server = process.env.TRACKER_CHECK_ORIGIN ? null : await startServer(PORT);
 const browser = await chromium.launch();
 let failures = 0;
 for (const page of PAGES) {
@@ -103,6 +105,6 @@ for (const page of PAGES) {
   }
 }
 await browser.close();
-server.close();
+server?.close();
 console.log(failures ? `RESULT: ${failures} PROBLEMS` : "RESULT: ALL PAGES PASS");
 process.exit(failures ? 1 : 0);
